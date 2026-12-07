@@ -115,6 +115,64 @@ struct SatmuxWireTests {
             try SatmuxRelay(host: "relay.test", port: 8_444, keyHex: String(repeating: "zz", count: 32))
         }
     }
+
+    @Test func rejectsTruncatedRelayedBody() {
+        let url = URL(string: "https://example.test/items")!
+        let raw = Data(
+            (
+                "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: application/json\r\n"
+                    + "Content-Length: 500\r\n"
+                    + "X-Orb-Sat-Mux: 1-RTT-Ground-TLS\r\n\r\n"
+                    + #"{"items":["#
+            ).utf8
+        )
+        #expect(throws: SatmuxError.badResponse) {
+            _ = try SatmuxWire.response(raw, url: url)
+        }
+    }
+
+    @Test func rejectsRelayedBodyWithMidStreamMuxFetchErrorTail() {
+        let url = URL(string: "https://example.test/items")!
+        let corruptedBody = #"{"items":[{"id":1},"#
+            + "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n"
+            + "Mux Fetch Error: 'NoneType' object has no attribute 'resume_reading'\n"
+        let raw = Data(
+            (
+                "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: application/json\r\n"
+                    + "Content-Length: \(corruptedBody.utf8.count)\r\n"
+                    + "X-Orb-Sat-Mux: 1-RTT-Ground-TLS\r\n\r\n"
+                    + corruptedBody
+            ).utf8
+        )
+        #expect(throws: SatmuxError.badResponse) {
+            _ = try SatmuxWire.response(raw, url: url)
+        }
+    }
+
+    @Test func allowsHeadAndEmptyStatusesWithContentLength() throws {
+        let url = URL(string: "https://example.test/items")!
+        let head = Data(
+            (
+                "HTTP/1.1 200 OK\r\nContent-Length: 500\r\n"
+                    + "X-Orb-Sat-Mux: 1-RTT-Ground-TLS\r\n\r\n"
+            ).utf8
+        )
+        let (headBody, headResponse) = try SatmuxWire.response(head, url: url, method: "HEAD")
+        #expect(headResponse.statusCode == 200)
+        #expect(headBody.isEmpty)
+
+        let noContent = Data(
+            (
+                "HTTP/1.1 204 No Content\r\nContent-Length: 500\r\n"
+                    + "X-Orb-Sat-Mux: 1-RTT-Ground-TLS\r\n\r\n"
+            ).utf8
+        )
+        let (emptyBody, emptyResponse) = try SatmuxWire.response(noContent, url: url)
+        #expect(emptyResponse.statusCode == 204)
+        #expect(emptyBody.isEmpty)
+    }
 }
 
 func hex(_ string: String) -> Data {

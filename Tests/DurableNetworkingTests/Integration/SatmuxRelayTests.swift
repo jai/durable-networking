@@ -169,6 +169,43 @@ struct SatmuxRelayTests {
         }
     }
 
+    @Test func truncatedRelayedResponseFallsBackToDirect() async throws {
+        try await LocalRelay.with { relay in
+            let truncator = try LocalRelay.launchInlinePython(
+                """
+                import socket
+                s = socket.socket()
+                s.bind(("127.0.0.1", 0))
+                s.listen(4)
+                print(f"TRUNCATOR {s.getsockname()[1]}", flush=True)
+                conn, _ = s.accept()
+                conn.recv(4096)
+                conn.sendall(
+                    b"HTTP/1.1 200 OK\\r\\n"
+                    b"Content-Type: application/json\\r\\n"
+                    b"Content-Length: 50000\\r\\n"
+                    b"Connection: close\\r\\n\\r\\n"
+                    b'{"partial":true'
+                )
+                conn.close()
+                s.close()
+                """,
+                until: "TRUNCATOR "
+            )
+            defer { truncator.process.terminate() }
+            let port = try #require(Int(truncator.line.components(separatedBy: "TRUNCATOR ").last ?? ""))
+            let url = try #require(URL(string: "http://127.0.0.1:\(port)/truncated"))
+
+            let direct = RecordingTransport()
+            let transport = SatmuxTransport(direct: direct, carriers: 1)
+            await transport.engage(relay.relay)
+            let (_, response) = try await transport.send(URLRequest(url: url))
+            #expect(response.statusCode == 299)
+            #expect(direct.urls == [url])
+            await transport.disengage()
+        }
+    }
+
     /// Waits until a carrier has measured the round trip (each pings when it opens).
     private static func untilMeasured(_ transport: SatmuxTransport) async throws {
         for _ in 0..<100 where await transport.roundTrip == nil {
@@ -249,6 +286,10 @@ final class LocalRelay: @unchecked Sendable {
         processes[1].terminate()
         processes[1].waitUntilExit()
         processes[1] = try Self.launchRelay(port: Int(relay.port))
+    }
+
+    static func launchInlinePython(_ code: String, until marker: String) throws -> (process: Process, line: String) {
+        try launch(["-c", code], until: marker)
     }
 
     private static func launchRelay(port: Int) throws -> Process {

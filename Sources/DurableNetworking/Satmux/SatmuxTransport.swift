@@ -109,7 +109,13 @@ public final class SatmuxTransport: HTTPTransport {
         } catch SatmuxError.notRelayable {
             return try await direct.send(request)
         }
-        let (data, response) = try SatmuxWire.response(answer, url: url)
+        let (data, response): (Data, HTTPURLResponse)
+        do {
+            (data, response) = try SatmuxWire.response(answer, url: url, method: request.httpMethod ?? "GET")
+        } catch SatmuxError.badResponse {
+            // The relay sent a truncated or mid-stream corrupted answer; retry the read directly.
+            return try await direct.send(request)
+        }
         guard response.value(forHTTPHeaderField: SatmuxWire.fetchedMarker) != nil else {
             // The relay couldn't reach the server (a host only this device can reach, say): try it from here.
             return try await direct.send(request)

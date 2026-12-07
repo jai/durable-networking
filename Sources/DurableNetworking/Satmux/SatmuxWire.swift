@@ -149,9 +149,12 @@ enum SatmuxWire {
 
     /// The marker satmux's relay adds to an answer it fetched. Its own failure (`502 Mux Fetch Error`) has none.
     static let fetchedMarker = "X-Orb-Sat-Mux"
+    private static let muxFetchErrorMarker = Data("Mux Fetch Error:".utf8)
 
     /// The HTTP/1.1 response the relay sent back: status line, headers, blank line, body.
-    static func response(_ bytes: Data, url: URL) throws -> (Data, HTTPURLResponse) {
+    /// Rejects relayed answers (`X-Orb-Sat-Mux`) that were truncated (`Content-Length` mismatch) or carry satmux's
+    /// mid-stream `Mux Fetch Error:` trailer appended after `200 OK` headers were already flushed.
+    static func response(_ bytes: Data, url: URL, method: String = "GET") throws -> (Data, HTTPURLResponse) {
         guard let end = bytes.firstRange(of: Data("\r\n\r\n".utf8)) else {
             throw SatmuxError.badResponse
         }
@@ -174,7 +177,33 @@ enum SatmuxWire {
         else {
             throw SatmuxError.badResponse
         }
-        return (Data(bytes[end.upperBound...]), http)
+        let body = Data(bytes[end.upperBound...])
+        if http.value(forHTTPHeaderField: Self.fetchedMarker) != nil,
+           !Self.isCompleteRelayedResponse(http, body: body, method: method) {
+            throw SatmuxError.badResponse
+        }
+        return (body, http)
+    }
+
+    private static func isCompleteRelayedResponse(_ response: HTTPURLResponse, body: Data, method: String) -> Bool {
+        if !body.isEmpty, body.suffix(512).range(of: muxFetchErrorMarker) != nil {
+            return false
+        }
+        if method.uppercased() == "HEAD" || response.statusCode == 204 || response.statusCode == 304 {
+            return true
+        }
+        if let encoding = response.value(forHTTPHeaderField: "Content-Encoding")?
+            .trimmingCharacters(in: .whitespaces).lowercased(),
+           !encoding.isEmpty, encoding != "identity" {
+            return true
+        }
+        guard let rawLength = response.value(forHTTPHeaderField: "Content-Length")?
+            .trimmingCharacters(in: .whitespaces),
+            let expected = Int(rawLength), expected >= 0
+        else {
+            return true
+        }
+        return body.count == expected
     }
 }
 
