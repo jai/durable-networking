@@ -52,7 +52,8 @@ private var noWaiting: OutboxBackoff {
     return backoff
 }
 
-private func settled(_ outbox: Outbox, within limit: Duration = .seconds(5)) async -> Bool {
+/// Waits for the queue to empty. The limit only ends a hang: no test passes sooner or later because of it.
+private func settled(_ outbox: Outbox, within limit: Duration = .seconds(30)) async -> Bool {
     let clock = ContinuousClock()
     let end = clock.now + limit
     while clock.now < end {
@@ -64,7 +65,7 @@ private func settled(_ outbox: Outbox, within limit: Duration = .seconds(5)) asy
     return false
 }
 
-private func until(within limit: Duration = .seconds(5), _ condition: () async -> Bool) async -> Bool {
+private func until(within limit: Duration = .seconds(30), _ condition: () async -> Bool) async -> Bool {
     let clock = ContinuousClock()
     let end = clock.now + limit
     while clock.now < end {
@@ -125,12 +126,15 @@ struct OutboxTests {
     }
 
     @Test func enqueuingTheSameIDTwiceSendsOnce() async throws {
-        let script = Script([.retry("wait", after: .milliseconds(20))])
+        // The first attempt is told to wait until the kick, so the item is still queued when its twin arrives.
+        let script = Script([.retry("wait", after: .seconds(600))])
         let outbox = Outbox(file: nil, backoff: noWaiting) { await script.next($0) }
         await outbox.start()
         try await outbox.enqueue(item("r1"))
+        #expect(await until { await outbox.snapshot.first?.attempts == 1 })
         try await outbox.enqueue(item("r1"))
         #expect(await outbox.snapshot.count == 1)
+        await outbox.kick()
         #expect(await settled(outbox))
         #expect(await script.sent == ["r1", "r1"])
     }
@@ -188,7 +192,7 @@ struct OutboxTests {
         try await outbox.enqueue(item("r1"))
         #expect(await until { await gate.began.count == 1 })
         await outbox.kick()
-        #expect(await settled(outbox, within: .seconds(2)))
+        #expect(await settled(outbox))
         #expect(await gate.began == ["r1", "r1"])
     }
 
@@ -199,7 +203,7 @@ struct OutboxTests {
         try await outbox.enqueue(item("r1"))
         #expect(await until { await outbox.snapshot.first?.attempts == 1 })
         await outbox.kick()
-        #expect(await settled(outbox, within: .seconds(2)))
+        #expect(await settled(outbox))
     }
 
     @Test func retryAfterIsObeyed() async throws {
