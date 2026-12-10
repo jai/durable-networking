@@ -6,3 +6,4 @@ DerivedData/
 *.xcodeproj/
 __pycache__/
 tmp/
+.swiftlint/RemoteConfigCache

@@ -27,7 +27,7 @@ Native checks and both UI platforms use GitHub-hosted `xcode-27` runners. Releas
 
 ## Commands
 
-- `make lint-sdk`: formatting, static analysis, package build and API compatibility.
+- `make lint-sdk`: formatting, static analysis ([apple-lint](https://github.com/jai/apple-lint) included), package build and API compatibility.
 - `make lint-workflows`: actionlint.
 - `make fix FILES=<files>`: pinned formatter and lint auto-fixes.
 - `make test-unit-sdk`: isolated Swift and Python tests (Python sockets blocked, order randomized).

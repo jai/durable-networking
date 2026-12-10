@@ -7,7 +7,7 @@ repos:
         entry: bash -ec 'make fix FILES="$*"; git add -- "$@"; exec make lint-sdk' --
         language: system
         stages: [pre-commit]
-        files: '^(Sources|Tests|Demo|Tools|swiftlint|\.claude)/|^(Package\.|Makefile$|mise\.toml$|requirements-test\.txt$|pytest\.ini$|ruff\.toml$|\.swiftlint\.yml$|\.swiftformat$|\.pre-commit-config\.yaml$)'
+        files: '^(Sources|Tests|Demo|Tools|swiftlint|scripts|\.claude)/|^(Package\.|Makefile$|mise\.toml$|requirements-test\.txt$|pytest\.ini$|ruff\.toml$|\.apple-lint\.json$|\.swiftlint\.yml$|\.swiftformat$|\.pre-commit-config\.yaml$)'
       - id: lint-workflows
         name: Lint changed workflows
         entry: make lint-workflows

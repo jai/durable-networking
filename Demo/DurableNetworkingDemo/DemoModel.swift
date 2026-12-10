@@ -53,8 +53,9 @@ final class DemoModel {
         store = ReadStore(directory: directory.appending(path: "reads"))
         inboxes = Inboxes(store: store)
         if reset {
+            // apple-lint: allow no-main-thread-sync-io: two small demo files, gone before the outbox opens them
             try? FileManager.default.removeItem(at: outboxFile)
-            try? FileManager.default.removeItem(at: store.directory)
+            try? FileManager.default.removeItem(at: store.directory) // apple-lint: allow no-main-thread-sync-io: as above
         }
         let box = WeakBox()
         faults = FaultInjectingTransport(inner: URLSessionTransport(policy: .quick), changed: {

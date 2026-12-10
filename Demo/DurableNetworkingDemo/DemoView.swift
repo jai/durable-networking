@@ -58,6 +58,7 @@ struct DemoView: View {
         Block("Outbox (saved before sending)") {
             Text("Outbox: \(model.outboxItems.count)").accessibilityIdentifier("outbox.count")
             ForEach(model.outboxItems) { item in
+                // apple-lint: allow no-raw-timeline-view: the demo counts down to a retry, only while a write waits
                 TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.id).font(.body.monospaced())
