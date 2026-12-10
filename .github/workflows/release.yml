@@ -44,4 +44,10 @@ jobs:
           npx --yes git-cliff@2.14.2 --unreleased --tag "$tag" --strip all > "$RUNNER_TEMP/notes.md"
           git -c user.name='jai-agents[bot]' -c user.email='356602356+jai-agents[bot]@users.noreply.github.com' tag -a "$tag" -F "$RUNNER_TEMP/notes.md"
           git push origin "refs/tags/$tag"
-          gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+          # A 5xx can still have created the release: after each failed try, look for it, and try again only if it is missing.
+          for try in 1 2 3 4; do
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" && break
+            sleep $((try * 15))
+            gh api "repos/{owner}/{repo}/releases/tags/$tag" --silent && break
+            [ "$try" -lt 4 ] || exit 1
+          done
