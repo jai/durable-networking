@@ -2,6 +2,17 @@ default_install_hook_types: [pre-commit, pre-push]
 repos:
   - repo: local
     hooks:
+      - id: author
+        name: Author uses personal email
+        # SHA-256 of each blocked mail domain in lower case (`printf %s <domain> | shasum -a 256`), never its name.
+        entry: >-
+          sh -c 'case "$(git var GIT_AUTHOR_IDENT | sed "s/.*@//; s/>.*//" | tr -d "\n" | tr A-Z a-z | shasum -a 256)" in
+          d88ef681f82186b101ad1f2de7e710246fa118a2dc260667575f51e81c36c453*|67b06625cd12ccb1b445919ec151f6e645f7c871cc944a7ef1c166f4431455d2*)
+          echo "Use your personal email in this repository, not the work address" >&2; exit 1;; esac'
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [pre-commit]
       - id: fix-and-lint-sdk
         name: Fix and stage changed SDK files, then lint the SDK
         entry: bash -ec 'make fix FILES="$*"; git add -- "$@"; exec make lint-sdk' --
