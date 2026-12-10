@@ -1,7 +1,7 @@
 # SwiftLint for the package and its demo (make lint). The parent is common.yml, without swiftlint/hosts.yml: that is for
 # hosts, and this package is the one place that may use URLSession and Network.framework. swiftlint/probe/ breaks those
 # rules on purpose.
-parent_config: https://raw.githubusercontent.com/jai/apple-lint/v1.0.0/swiftlint/common.yml
+parent_config: https://raw.githubusercontent.com/jai/apple-lint/v1.1.0/swiftlint/common.yml
 
 included:
   - Sources
