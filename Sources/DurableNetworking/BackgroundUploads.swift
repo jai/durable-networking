@@ -64,6 +64,23 @@ public final class BackgroundUploads: NSObject, URLSessionDataDelegate, @uncheck
         }
     }
 
+    /// Starts an upload of a file the app already has, such as a recording, unless the system holds one with this id.
+    /// The file is neither copied nor removed: keep it until `answered` runs for `id`. False when nothing started:
+    /// no such file, or the id is already with the system. Pair it with an outbox item, for example by naming that
+    /// item in `id`, so the write that needs the file waits for its answer.
+    @discardableResult
+    public func handOff(id: String, request: URLRequest, fromFile file: URL) async -> Bool {
+        let underWay = Set(await session.allTasks.compactMap(\.taskDescription))
+        guard !underWay.contains(id), FileManager.default.fileExists(atPath: file.path) else {
+            return false
+        }
+        let task = session.uploadTask(with: request, fromFile: file)
+        task.taskDescription = id
+        task.resume()
+        logger.notice("handed over \(id, privacy: .public) from a file")
+        return true
+    }
+
     /// Takes an item back from the system. Its answer no longer matters, and a late copy could undo a later write.
     public func cancel(id: String) async {
         await session.allTasks.first { $0.taskDescription == id }?.cancel()
