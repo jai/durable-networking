@@ -25,6 +25,13 @@ fix:
 lint-workflows:
 	$(X) actionlint@1.7.12 -- actionlint
 
+# Each component's test pyramid (scripts/test_pyramid.py, test-layers.json): fails when a layer gets more tests than a
+# lower one beyond the recorded baseline, and when an `RC-Escape:` fix commit lacks a lower-layer test (or, where the
+# repo has a push selection, a change to it). $(1) is the component.
+test-pyramid = python3 -I scripts/test_pyramid.py check --component $(1) && \
+	python3 -I scripts/test_pyramid.py escapes --component $(1)
+SCRIPT_TESTS = python3 -I -m unittest discover -s scripts -p 'test_test_pyramid.py'
+
 lint-sdk:
 	$(SWIFTFORMAT) Sources Tests Demo Package.swift --lint
 	$(SWIFTLINT)
@@ -36,6 +43,8 @@ lint-sdk:
 	$(RUFF) check Demo/server Tools/satmux/vectors.py Tools/satmux/relay .claude/hooks
 	swift build -j $(JOBS)
 	base=$$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1); test -n "$$base"; swift package -j $(JOBS) diagnose-api-breaking-changes "$$base"
+	$(SCRIPT_TESTS)
+	$(call test-pyramid,sdk)
 
 test-unit-sdk:
 	swift test -j $(JOBS) --filter "DurableNetworkingTests|DurableNetworkingTestingTests"

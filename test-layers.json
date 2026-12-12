@@ -1,0 +1,46 @@
+{
+  "_doc": "Which files run in which test layer, per component (scripts/test_pyramid.py). Globs follow the runner that executes them.",
+  "suites": [
+    {
+      "component": "sdk",
+      "layer": "unit",
+      "runner": "make test-unit-sdk (swift test DurableNetworkingTests, DurableNetworkingTestingTests; pytest --disable-socket)",
+      "include": [
+        "Tests/DurableNetworkingTests/Unit/**",
+        "Tests/DurableNetworkingTestingTests/**",
+        "Tools/satmux/relay/tests/unit/**/test_*.py"
+      ]
+    },
+    {
+      "component": "sdk",
+      "layer": "integration",
+      "runner": "make test-integration-sdk (swift test DurableNetworkingIntegrationTests; pytest)",
+      "include": [
+        "Tests/DurableNetworkingTests/Integration/**",
+        "Tools/satmux/relay/tests/integration/**/test_*.py"
+      ]
+    },
+    {
+      "component": "sdk",
+      "layer": "ui",
+      "runner": "make test-ui-sdk (Demo SDK plan)",
+      "include": [
+        "Demo/DurableNetworkingDemoUITests/**"
+      ]
+    }
+  ],
+  "other": [
+    {
+      "component": "repo",
+      "layer": "lint-tooling",
+      "include": [
+        "scripts/test_*.py"
+      ]
+    }
+  ],
+  "exclude": [
+    "**/node_modules/**"
+  ],
+  "selection_maps": [],
+  "baseline": {}
+}

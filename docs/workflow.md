@@ -17,6 +17,12 @@ DurableNetworking follows Jai's personal CI standard ([personal-ci-standard.md](
 
 Native UI plans include complete XCTest targets, with Xcode's standard `-retry-tests-on-failure -test-iterations 2`.
 
+## Test pyramid and RC escapes
+
+`scripts/test_pyramid.py` (the same file in each personal repo) counts each component's tests per layer from `test-layers.json`, which maps every test folder to the runner and layer it runs in. Each component's lint fails when a layer gets more tests than a lower one beyond the gaps recorded in its `baseline`, or when a file declares tests that no suite owns. `python3 -I scripts/test_pyramid.py count --files` lists the counts; `suspects` lists files that may sit in the wrong layer; `baseline` records a gap that shrank.
+
+A test that first fails at a release candidate escaped the push checks. Its fix commit carries the trailer `RC-Escape: <TestClass/testMethod>`, adds a test in a lower layer that fails without the fix: UI tests run only at the release candidate, so the lower-layer test, which runs on every push, is the push-side fix. Lint checks each such commit of the push (`escapes`).
+
 ## Setup, checks and cleanup
 
 Each job checks out sources, prepares its pinned tools/dependencies and destination or local services, then runs its named checks. Lint includes typechecking/building shipped Swift products, demo consumers, and API compatibility comparison.
@@ -41,3 +47,4 @@ Each names what it changes in `personal-ci-standard.md`, why, and Jai's approval
 
 - **`sdk` releases as `v<version>`** (not `sdk-v<version>`) for Swift Package Manager compatibility. Approved by Jai, 2026-11-29.
 - **`test-ui-sdk.yml` runs on RCs and manual dispatch only**, not on `main` pushes, to keep hosted Mac usage bounded. Approved by Jai, 2026-11-29.
+- **Test pyramid and RC-escape checks in lint.** Each `lint-<component>` also runs `scripts/test_pyramid.py check` (fails on a new or growing layer inversion against `test-layers.json`) and `escapes` (an `RC-Escape:` fix commit must add a lower-layer test). Part 1 has no such check. Why: iOS RC 1.40.4/1.41.0 failed on a Mac UI test the push selection skipped (2705285b). Approved by Jai, 2026-12-12, Agent Pager question q_01M9KWC921AH03A1706N8WCGMG: "Approve all three changes now".
