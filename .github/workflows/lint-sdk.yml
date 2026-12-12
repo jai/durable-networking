@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   apple-lint:
-    uses: jai/apple-lint/.github/workflows/apple-lint.yml@v1.2.0
+    uses: jai/apple-lint/.github/workflows/apple-lint.yml@v1.3.0
   check:
     runs-on: xcode-27
     timeout-minutes: 20
