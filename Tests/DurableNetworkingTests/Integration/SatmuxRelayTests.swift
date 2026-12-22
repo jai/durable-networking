@@ -49,6 +49,16 @@ struct SatmuxRelayTests {
         }
     }
 
+    @Test func directRequestStopsAtTheFirstResponse() async throws {
+        try await LocalRelay.with { relay in
+            let url = relay.origin.appending(path: "moved")
+            let (_, response) = try await SingleRequestTransport(timeout: 3).send(URLRequest(url: url))
+            #expect((300 ..< 400).contains(response.statusCode))
+            #expect(response.url == url)
+            #expect(response.value(forHTTPHeaderField: "Location") != nil)
+        }
+    }
+
     @Test func theRelayFollowsRedirects() async throws {
         try await LocalRelay.with { relay in
             let transport = SatmuxTransport(direct: RecordingTransport(), carriers: 1)
