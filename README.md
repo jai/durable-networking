@@ -12,6 +12,8 @@ AgentChatKit). It is built for lifts and bad connections:
   into the same store (`Prefetcher`).
 - **A returning network retries at once** (`PathWatcher`), and a dropped request that is safe to repeat is repeated
   (`RetryingTransport`).
+- **A server that asks for a pause gets it.** No read of that route starts before its `Retry-After` is over
+  (`RetryAfterTransport`, on both sides of `RetryingTransport`), and a loop waits longer after each failure in a row (`ReadBackoff`).
 - **Airplane Wi-Fi is one round trip a read** (`SatmuxTransport`): on a link with a satellite's ~600 ms round trip,
   reads go through a [satmux](https://github.com/Th0rgal/satmux) ground relay over warm connections, and the relay
   does DNS, TLS and the request on the ground.
@@ -52,7 +54,7 @@ on the line above.
 ## Pieces
 
 - `HTTPTransport`, `URLSessionTransport` (`SessionPolicy`: waits for a network in the foreground, 15 s in the
-  background), `RetryingTransport`.
+  background), `RetryingTransport`, `RetryAfterTransport` (`RetryAfterPauses`); `ReadBackoff`.
 - `StreamingTransport`, `URLSessionStreamingTransport`, `LineStream`.
 - `Outbox`, `OutboxItem`, `OutboxVerdict`, `OutboxBackoff`; `BackgroundUploads`.
 - `Inboxes`, `Inbox`, `ReadState`, `ReadFailure`, `ReadStore`, `InboxKey`, `KeptAnswer`; `Prefetcher`.
