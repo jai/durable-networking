@@ -1,6 +1,6 @@
 {
-  "version": "v1.2.0",
-  "sha256": "249369cba48100fbe115257d111bf30acdc10a436c757a5a5c3a3e75f992072e",
+  "version": "v1.3.0",
+  "sha256": "d0b631f4c4cc59474ab275a9aec1448295a0d4beb11f6251e2722115643a887a",
   "roots": ["Sources", "Demo/DurableNetworkingDemo"],
   "ruleOverrides": {
     "raw-keyboard-dismissal": { "disabled": true, "reason": "The package and its demo have no text input" }
