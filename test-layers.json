@@ -34,6 +34,7 @@
       "component": "repo",
       "layer": "lint-tooling",
       "include": [
+        "scripts/swiftlint.test.mjs",
         "scripts/test_*.py"
       ]
     }

@@ -3,8 +3,8 @@ SHELL := /bin/bash
 JOBS ?= 4
 X := mise exec
 SWIFTFORMAT := $(X) swiftformat@0.64.7 -- swiftformat
-SWIFTLINT := $(X) swiftlint@0.65.1 -- swiftlint lint --strict --quiet
 APPLE_LINT := $(X) node@24 -- node scripts/apple-lint.mjs
+SWIFTLINT := $(X) swiftlint@0.65.1 -- swiftlint lint --strict --quiet
 SWIFTLINT_FIX := $(X) swiftlint@0.65.1 -- swiftlint lint --fix --quiet
 RUFF := $(X) ruff@0.17.5 -- ruff
 OXFMT := npx --yes oxfmt@0.78.0
@@ -16,7 +16,7 @@ export FILES
 fix:
 	@set -e; for file in $$FILES; do \
 		case "$$file" in \
-			*.swift) $(SWIFTFORMAT) "$$file"; $(SWIFTLINT_FIX) "$$file" ;; \
+			*.swift) $(SWIFTFORMAT) "$$file"; $(APPLE_LINT) --check-swiftlint; $(SWIFTLINT_FIX) "$$file" ;; \
 			*.py) $(RUFF) format "$$file"; $(RUFF) check --fix "$$file" ;; \
 			*.js|*.mjs|*.ts) $(OXFMT) "$$file" ;; \
 		esac; \
@@ -34,10 +34,12 @@ SCRIPT_TESTS = python3 -I -m unittest discover -s scripts -p 'test_test_pyramid.
 
 lint-sdk:
 	$(SWIFTFORMAT) Sources Tests Demo Package.swift --lint
-	$(SWIFTLINT)
+	$(APPLE_LINT) --check-swiftlint && $(SWIFTLINT)
+	$(X) node@24 swiftlint@0.65.1 -- node --test scripts/swiftlint.test.mjs
 	$(APPLE_LINT)
 	report=$$(mktemp); trap 'rm -f "$$report"' EXIT; \
-		$(SWIFTLINT) --config swiftlint/hosts.yml swiftlint/probe/Probe.swift > "$$report" 2>&1 || true; \
+		$(APPLE_LINT) --check-swiftlint && \
+		{ $(SWIFTLINT) --config swiftlint/hosts.yml swiftlint/probe/Probe.swift > "$$report" 2>&1 || true; } && \
 		cat "$$report"; test "$$(grep -cE '\((no_direct_networking|no_network_framework_import)\)' "$$report")" = 4
 	$(RUFF) format --check Demo/server Tools/satmux/vectors.py Tools/satmux/relay .claude/hooks
 	$(RUFF) check Demo/server Tools/satmux/vectors.py Tools/satmux/relay .claude/hooks
