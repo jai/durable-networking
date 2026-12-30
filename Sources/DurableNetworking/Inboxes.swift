@@ -15,8 +15,8 @@ public final class Inboxes {
     @ObservationIgnored private var watcher: PathWatcher?
 
     private final class Entry {
-        weak var inbox: (any Retryable)?
-        init(_ inbox: any Retryable) { self.inbox = inbox }
+        weak var inbox: (any InboxRead)?
+        init(_ inbox: any InboxRead) { self.inbox = inbox }
     }
 
     /// `store` `nil` keeps nothing between launches. `classify` turns the app's errors into failures; it gets the
@@ -54,6 +54,14 @@ public final class Inboxes {
         live = live.filter { $0.value.inbox != nil }
         live[key] = Entry(made)
         return made
+    }
+
+    /// The device was unlocked for the first time since it started, so what was kept can be read now
+    /// (`protectedDataDidBecomeAvailableNotification`): every read that holds nothing opens on its copy.
+    public func openKept() {
+        for inbox in live.values.compactMap(\.inbox) {
+            inbox.openKept()
+        }
     }
 
     /// The network came back, or Jai did: every read whose last attempt failed goes again, side by side.

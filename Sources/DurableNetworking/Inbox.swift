@@ -1,17 +1,18 @@
 import Foundation
 import Observation
 
-/// Something an `Inboxes` can ask to try again.
+/// What an `Inboxes` asks of each of its reads, whatever they hold.
 @MainActor
-protocol Retryable: AnyObject, Sendable {
+protocol InboxRead: AnyObject, Sendable {
     func retryIfFailed() async
+    func openKept()
 }
 
 /// One read on screen (the outbox's twin). It opens with what the store kept, at once, then refreshes in the background;
 /// a refresh that fails keeps the data and says why. Made by `Inboxes`, one per key.
 @MainActor
 @Observable
-public final class Inbox<Value: Sendable>: Retryable {
+public final class Inbox<Value: Sendable>: InboxRead {
     public typealias Fetch = @Sendable () async throws -> Data
     public typealias Decode = @Sendable (Data) throws -> Value
 
@@ -29,10 +30,16 @@ public final class Inbox<Value: Sendable>: Retryable {
     ) {
         self.key = key
         source = Source(key: key, store: store, classify: classify, now: now, decode: decode, fetch: fetch)
+        openKept()
+    }
+
+    /// Opens on what the store kept, while nothing is held.
+    func openKept() {
         // A kept answer a newer build can't decode is as good as none; the next read replaces it.
-        if let kept = store?.load(key), let value = try? decode(kept.data) {
-            state = state.after(.kept(value, savedAt: kept.savedAt))
+        guard state.value == nil, let kept = source.store?.load(key), let value = try? source.decode(kept.data) else {
+            return
         }
+        state = state.after(.kept(value, savedAt: kept.savedAt))
     }
 
     /// Reads now. A second call while one is under way waits for that one rather than sending another.
@@ -58,6 +65,16 @@ public final class Inbox<Value: Sendable>: Retryable {
         let readAt = source.now()
         state = state.after(.answered(value, readAt: readAt))
         try? source.store?.save(KeptAnswer(data: data, savedAt: readAt), for: key)
+    }
+
+    /// The server answered for a part of this, such as the one row of a list that a write changed. `data` is the whole
+    /// with that part in it. It is shown and kept, as old as it was. With nothing held, nothing happens.
+    public func revise(_ data: Data) throws {
+        guard let savedAt = state.savedAt else {
+            return
+        }
+        state = state.revised(try source.decode(data))
+        try? source.store?.save(KeptAnswer(data: data, savedAt: savedAt), for: key)
     }
 
     /// The server no longer has it: a `404` for a deleted list or chat.

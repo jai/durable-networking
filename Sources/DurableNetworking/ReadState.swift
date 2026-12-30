@@ -86,6 +86,18 @@ public enum ReadState<Value: Sendable>: Sendable {
     }
 }
 
+extension ReadState {
+    /// The same answer with a part of it newer. Its age and its failure stay, as the rest is as old as before.
+    func revised(_ value: Value) -> ReadState {
+        switch self {
+        case .empty, .unreachable: self
+        case .cached(_, let savedAt): .cached(value, savedAt: savedAt)
+        case .fresh(_, let readAt): .fresh(value, readAt: readAt)
+        case .stale(_, let savedAt, let failure): .stale(value, savedAt: savedAt, failure: failure)
+        }
+    }
+}
+
 extension ReadState: Equatable where Value: Equatable {}
 
 /// What happened to a read.
