@@ -7,7 +7,8 @@ AgentChatKit). It is built for lifts and bad connections:
   it, across kills and, on iOS, after the app has gone (`Outbox`, `BackgroundUploads`). Its client id is the
   idempotency key, so a repeat lands once.
 - **What was seen opens offline.** A read opens on its last good answer and refreshes behind it; each value says how
-  fresh it is (`Inboxes`, `Inbox`, `ReadState`, `ReadStore`).
+  fresh it is (`Inboxes`, `Inbox`, `ReadState`, `ReadStore`). After a restart the files can't be read before the first
+  unlock: a host that a push can wake before that calls `Inboxes.openKept()` once protected data is available.
 - **A push's item is already there.** The notification service or a background fetch loads the item a push names
   into the same store (`Prefetcher`).
 - **A returning network retries at once** (`PathWatcher`), and a dropped request that is safe to repeat is repeated

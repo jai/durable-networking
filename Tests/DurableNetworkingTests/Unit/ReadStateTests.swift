@@ -1,4 +1,4 @@
-import DurableNetworking
+@testable import DurableNetworking
 import Foundation
 import Testing
 
@@ -53,6 +53,18 @@ struct ReadStateTests {
             == .stale(first, savedAt: earlier, failure: .offline))
         #expect(State.stale(first, savedAt: earlier, failure: .offline).after(.failed(.unreadable))
             == .stale(first, savedAt: earlier, failure: .unreadable))
+    }
+
+    @Test func aRevisedValueIsAsOldAndAsFailedAsBefore() {
+        #expect(State.cached(first, savedAt: earlier).revised(second) == .cached(second, savedAt: earlier))
+        #expect(State.fresh(first, readAt: earlier).revised(second) == .fresh(second, readAt: earlier))
+        #expect(State.stale(first, savedAt: earlier, failure: .offline).revised(second)
+            == .stale(second, savedAt: earlier, failure: .offline))
+    }
+
+    @Test func withNothingHeldThereIsNothingToRevise() {
+        #expect(State.empty.revised(first) == .empty)
+        #expect(State.unreachable(.offline).revised(first) == .unreachable(.offline))
     }
 
     @Test func forgottenIsEmpty() {

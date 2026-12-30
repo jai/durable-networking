@@ -161,6 +161,50 @@ struct InboxTests {
         #expect(read.state == .fresh(Note(text: "written"), readAt: later))
     }
 
+    @Test func aRevisedCopyStaysAsOldAsItWas() async throws {
+        let store = tempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        try store.save(KeptAnswer(data: Data(note("kept").utf8), savedAt: earlier), for: InboxKey("notes"))
+        let read = inbox(Server([.error(URLError(.notConnectedToInternet))]), store: store)
+        await read.refresh()
+        try read.revise(Data(note("revised").utf8))
+        #expect(read.state == .stale(Note(text: "revised"), savedAt: earlier, failure: .offline))
+        #expect(store.load(InboxKey("notes")) == KeptAnswer(data: Data(note("revised").utf8), savedAt: earlier))
+    }
+
+    @Test func nothingIsKeptOfARevisionWithNothingToRevise() throws {
+        let store = tempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let read = inbox(Server([]), store: store)
+        try read.revise(Data(note("a part").utf8))
+        #expect(read.state == .empty)
+        #expect(store.load(InboxKey("notes")) == nil)
+    }
+
+    @Test func whatCouldNotBeReadAtLaunchOpensOnceItCan() async throws {
+        let store = tempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        for key in ["waiting", "failed", "answered"] {
+            try store.save(KeptAnswer(data: Data(note("kept").utf8), savedAt: earlier), for: InboxKey(key))
+        }
+        let inboxes = Inboxes(store: store, now: { later })
+        // As a phone's files before its first unlock after a restart.
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: store.directory.path)
+        let waiting = inbox(Server([]), key: "waiting", in: inboxes)
+        let failed = inbox(Server([.error(URLError(.notConnectedToInternet))]), key: "failed", in: inboxes)
+        let answered = inbox(Server([.body(note("new"))]), key: "answered", in: inboxes)
+        await failed.refresh()
+        await answered.refresh()
+        #expect(waiting.state == .empty)
+        #expect(failed.state == .unreachable(.offline))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.directory.path)
+        inboxes.openKept()
+        #expect(waiting.state == .cached(Note(text: "kept"), savedAt: earlier))
+        #expect(failed.state == .stale(Note(text: "kept"), savedAt: earlier, failure: .offline))
+        #expect(answered.state == .fresh(Note(text: "new"), readAt: later))
+    }
+
     @Test func oneInboxPerKeyWhileInUse() {
         let inboxes = Inboxes(store: nil)
         let server = Server([])
